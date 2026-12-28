@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import random
 import sys
 import time
@@ -337,6 +338,20 @@ def cmd_report(args) -> None:
         print(json.dumps(s, indent=1, ensure_ascii=False) if args.json else text(s))
 
 
+def nonnegative_dollars(value: str) -> float:
+    amount = float(value)
+    if not math.isfinite(amount) or amount < 0:
+        raise argparse.ArgumentTypeError("must be a finite nonnegative dollar amount")
+    return amount
+
+
+def positive_dollars(value: str) -> float:
+    amount = nonnegative_dollars(value)
+    if amount == 0:
+        raise argparse.ArgumentTypeError("must be greater than zero")
+    return amount
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="skillbisect", description="Find out which of your installed agent skills to keep, using your own repo."
@@ -371,7 +386,7 @@ def parser() -> argparse.ArgumentParser:
     claude(c)
     c.add_argument("--all", action="store_true", help="rewrite every prompt, not just the thin ones")
     c.add_argument("--model", default="sonnet")
-    c.add_argument("--cap", type=float, default=0.5, metavar="USD", help="limit per prompt (default 0.5)")
+    c.add_argument("--cap", type=positive_dollars, default=0.5, metavar="USD", help="limit per prompt (default 0.5)")
     c.add_argument("-j", "--jobs", type=int, default=2)
     c.add_argument("-y", "--yes", action="store_true", help="do not ask before starting")
 
@@ -386,8 +401,14 @@ def parser() -> argparse.ArgumentParser:
         )
         c.add_argument("--model", default="sonnet")
         c.add_argument("--reps", type=int, default=1, help="runs per task and arm (default 1)")
-        c.add_argument("--cap", type=float, default=1.0, metavar="USD", help="limit per run (default 1)")
-        c.add_argument("--budget", type=float, default=10.0, metavar="USD", help="limit for this command (default 10)")
+        c.add_argument("--cap", type=positive_dollars, default=1.0, metavar="USD", help="limit per run (default 1)")
+        c.add_argument(
+            "--budget",
+            type=nonnegative_dollars,
+            default=10.0,
+            metavar="USD",
+            help="limit for this command (default 10)",
+        )
         c.add_argument("--timeout", type=int, default=1200, metavar="SEC", help="limit per run (default 1200)")
         c.add_argument(
             "--allow",
